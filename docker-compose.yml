@@ -1,0 +1,182 @@
+name: connecthub
+
+x-backend-environment: &backend-environment
+  NODE_ENV: production
+  DATABASE_URL: "postgresql://connecthub_user:${POSTGRES_PASSWORD}@postgres:5432/connecthub"
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+  JWT_EXPIRES_IN: "86400"
+  PORT: "4000"
+  FRONTEND_URL: http://localhost:3005
+  REDIS_URL: redis://redis:6379
+  MEILI_HOST: http://meilisearch:7700
+  MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?Set MEILI_MASTER_KEY}
+  TOXICITY_CHECK_ENABLED: "true"
+  DIGEST_CRON: "0 8 * * *"
+  DIGEST_TIMEZONE: Asia/Kolkata
+  WEBHOOK_ALLOWED_ORIGINS: ""
+  S3_ENDPOINT: http://rustfs:9000
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY}
+  S3_BUCKET: connecthub-files
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: connecthub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: connecthub_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: connecthub
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U connecthub_user -d connecthub"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: connecthub-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    container_name: connecthub-meilisearch
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      MEILI_ENV: development
+    ports:
+      - "127.0.0.1:7700:7700"
+    volumes:
+      - meili_data:/meili_data
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: connecthub-rustfs
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
+      RUSTFS_VOLUMES: /data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - rustfs_data:/data
+
+  migrate:
+    image: connecthub-backend:local
+    build:
+      context: ./backend
+    container_name: connecthub-migrate
+    environment:
+      <<: *backend-environment
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  storage-init:
+    image: connecthub-backend:local
+    container_name: connecthub-storage-init
+    environment:
+      <<: *backend-environment
+    command: ["node", "init-storage.mjs"]
+    depends_on:
+      rustfs:
+        condition: service_started
+    restart: "no"
+
+  api:
+    image: connecthub-backend:local
+    container_name: connecthub-api
+    restart: unless-stopped
+    environment:
+      <<: *backend-environment
+      APP_ROLE: api
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      meilisearch:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+
+  ws:
+    image: connecthub-backend:local
+    container_name: connecthub-ws
+    restart: unless-stopped
+    environment:
+      <<: *backend-environment
+      APP_ROLE: ws
+    ports:
+      - "127.0.0.1:4001:4000"
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000/api
+        NEXT_PUBLIC_SOCKET_URL: http://localhost:4001
+    container_name: connecthub-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:4001
+    ports:
+      - "127.0.0.1:3005:3000"
+    depends_on:
+      api:
+        condition: service_started
+      ws:
+        condition: service_started
+
+volumes:
+  postgres_data:
+    name: connecthub_postgres_data
+
+  redis_data:
+    name: connecthub_redis_data
+
+  meili_data:
+    name: connecthub_meili_data
+
+  rustfs_data:
+    name: connecthub_rustfs_data
