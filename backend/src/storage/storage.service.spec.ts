@@ -2,7 +2,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-
+import { jest } from '@jest/globals';
 import { ConfigService } from '@nestjs/config';
 import { StorageService } from './storage.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,12 +10,12 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('StorageService', () => {
   let service: StorageService;
 
-  const prisma = {
-    uploadedFile: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-    },
-  };
+const prisma = {
+  uploadedFile: {
+    findFirst: jest.fn<() => Promise<unknown>>(),
+    findMany: jest.fn<() => Promise<unknown[]>>(),
+  },
+};
 
   beforeEach(() => {
     jest.clearAllMocks();
