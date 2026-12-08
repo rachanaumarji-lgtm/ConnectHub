@@ -139,9 +139,29 @@ export class ChatGateway
       client.disconnect(true);
     }, Math.max(0, remaining));
 
-    client.once('disconnect', () => {
-      clearTimeout(expiryTimer);
+    const accountTimer = setInterval(async () => {
+  try {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id: client.data.userId,
+      },
+      select: {
+        isSuspended: true,
+      },
     });
+
+    if (!user || user.isSuspended) {
+      client.disconnect(true);
+    }
+  } catch {
+    client.disconnect(true);
+  }
+}, 5000);
+
+client.once('disconnect', () => {
+  clearTimeout(expiryTimer);
+  clearInterval(accountTimer);
+});
   }
 
   handleDisconnect(client: Socket) {

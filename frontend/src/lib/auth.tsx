@@ -8,7 +8,7 @@ import {
   ReactNode,
 } from "react";
 
-import { api } from "./api";
+import { api, ApiError } from "./api";
 
 type User = {
   id: string;
@@ -50,24 +50,87 @@ export function AuthProvider({
       return;
     }
 
-    api<User>("/auth/me", {}, savedToken)
-      .then((profile) => {
-        setToken(savedToken);
-        setUser(profile);
-      })
-      .catch(() => {
-        localStorage.removeItem("accessToken");
-      })
-      .finally(() => setLoading(false));
+    setToken(savedToken);
   }, []);
+
+  useEffect(() => {
+    if (!token) return;
+
+    let cancelled = false;
+    let checking = false;
+
+    async function refreshProfile() {
+      if (cancelled || checking) return;
+
+      checking = true;
+
+      try {
+        const profile = await api<User>(
+          "/auth/me",
+          {},
+          token!
+        );
+
+        if (
+          !cancelled &&
+          localStorage.getItem("accessToken") === token
+        ) {
+          setUser(profile);
+        }
+      } catch (error) {
+        if (cancelled) return;
+
+        if (
+          error instanceof ApiError &&
+          error.status === 401 &&
+          localStorage.getItem("accessToken") === token
+        ) {
+          localStorage.removeItem("accessToken");
+
+          setToken(null);
+          setUser(null);
+
+          window.location.replace("/login");
+        }
+      } finally {
+        checking = false;
+
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    refreshProfile();
+
+    const timer = window.setInterval(
+      refreshProfile,
+      5000
+    );
+
+    window.addEventListener("focus", refreshProfile);
+
+    return () => {
+      cancelled = true;
+
+      window.clearInterval(timer);
+
+      window.removeEventListener(
+        "focus",
+        refreshProfile
+      );
+    };
+  }, [token]);
 
   function saveSession(data: {
     accessToken: string;
     user: User;
   }) {
     localStorage.setItem("accessToken", data.accessToken);
+
     setToken(data.accessToken);
     setUser(data.user);
+    setLoading(false);
   }
 
   async function login(email: string, password: string) {
@@ -98,13 +161,22 @@ export function AuthProvider({
 
   function logout() {
     localStorage.removeItem("accessToken");
+
     setToken(null);
     setUser(null);
+    setLoading(false);
   }
 
   return (
     <AuthContext.Provider
-      value={{ user, token, loading, login, register, logout }}
+      value={{
+        user,
+        token,
+        loading,
+        login,
+        register,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

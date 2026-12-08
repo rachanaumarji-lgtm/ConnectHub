@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Bell, Users } from "lucide-react";
+import {
+  MessageCircle,
+  Bell,
+  Users,
+  ShieldCheck,
+} from "lucide-react";
 import { io } from "socket.io-client";
 
 import { useAuth } from "@/lib/auth";
@@ -33,10 +38,14 @@ export default function Header() {
     socket.on("notification:connected", refreshCount);
     socket.on("notification:new", refreshCount);
 
-    window.addEventListener("notifications-updated", refreshCount);
+    window.addEventListener(
+      "notifications-updated",
+      refreshCount
+    );
 
     return () => {
       socket.disconnect();
+
       window.removeEventListener(
         "notifications-updated",
         refreshCount
@@ -65,18 +74,55 @@ export default function Header() {
                 <Bell size={18} />
                 Notifications {unread > 0 && `(${unread})`}
               </Link>
-{(user.role === "ADMIN" ||
-  user.role === "MODERATOR") && (
-  <Link href="/moderation">
-    Moderation
-  </Link>
-)}
-              <span>@{user.username}</span>
-<Link href="/files">My Files</Link>
+
+              {(user.role === "ADMIN" ||
+                user.role === "MODERATOR") && (
+                <Link href="/moderation">
+                  Moderation
+                </Link>
+              )}
+
+              {user.role === "ADMIN" && (
+                <Link href="/admin">
+                  <ShieldCheck size={18} />
+                  Admin Dashboard
+                </Link>
+              )}
+
+              <Link href="/files">My Files</Link>
+
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                }}
+              >
+                @{user.username}
+
+                <span
+                  style={{
+                    background:
+                      user.role === "ADMIN"
+                        ? "#7c3aed"
+                        : user.role === "MODERATOR"
+                        ? "#2563eb"
+                        : "#64748b",
+                    color: "#ffffff",
+                    padding: "3px 8px",
+                    borderRadius: "12px",
+                    fontSize: "10px",
+                    fontWeight: "bold",
+                  }}
+                >
+                  {user.role}
+                </span>
+              </span>
+
               <button
                 onClick={() => {
-                  
                   logout();
+                  setUnread(0);
                   router.push("/login");
                 }}
               >

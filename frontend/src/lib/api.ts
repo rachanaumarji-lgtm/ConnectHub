@@ -6,6 +6,16 @@ export const SOCKET_URL =
   process.env.NEXT_PUBLIC_SOCKET_URL ||
   "http://localhost:4000";
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function api<T = any>(
   path: string,
   options: RequestInit = {},
@@ -30,10 +40,11 @@ export async function api<T = any>(
   if (!response.ok) {
     const message = data?.message;
 
-    throw new Error(
+    throw new ApiError(
       Array.isArray(message)
         ? message.join(", ")
-        : message || "Request failed"
+        : message || "Request failed",
+      response.status
     );
   }
 

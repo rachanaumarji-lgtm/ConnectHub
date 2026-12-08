@@ -81,7 +81,29 @@ export class NotificationsGateway
       client.disconnect(true);
     }, Math.max(0, client.data.expiresAt - Date.now()));
 
-    client.once('disconnect', () => clearTimeout(timer));
+    const accountTimer = setInterval(async () => {
+  try {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id: client.data.userId,
+      },
+      select: {
+        isSuspended: true,
+      },
+    });
+
+    if (!user || user.isSuspended) {
+      client.disconnect(true);
+    }
+  } catch {
+    client.disconnect(true);
+  }
+}, 5000);
+
+client.once('disconnect', () => {
+  clearTimeout(timer);
+  clearInterval(accountTimer);
+});
   }
 
   notify(userId: string, notification: unknown) {

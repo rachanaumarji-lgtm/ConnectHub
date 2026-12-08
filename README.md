@@ -309,6 +309,93 @@ Do not remove Docker volumes unless permanent data deletion is intended.
 - Advanced analytics dashboard
 - Cloud deployment and horizontal scaling
 
+## Admin Dashboard and Role Management
+
+ConnectHub includes a dedicated Admin Dashboard for managing registered accounts, platform permissions and account security.
+
+### Administrator Features
+
+- View platform statistics and registered accounts.
+- Create administrators, moderators and regular users directly.
+- Promote or demote existing users.
+- Suspend and reactivate user accounts.
+- Search users by username, display name or email.
+- Filter accounts by role and account status.
+- Automatically refresh account permissions.
+- Disconnect suspended users from realtime chat.
+- Protect administrators from modifying their own roles or suspending their own accounts.
+- Protect the last active administrator.
+
+### Role-Based Access Control
+
+| Feature | User | Moderator | Administrator |
+|---|---|---|---|
+| Forum and realtime chat | Yes | Yes | Yes |
+| Notifications and file storage | Yes | Yes | Yes |
+| Report content | Yes | Yes | Yes |
+| Moderation Dashboard | No | Yes | Yes |
+| Admin Dashboard | No | No | Yes |
+| Create accounts | No | No | Yes |
+| Manage user roles | No | No | Yes |
+| Suspend and reactivate accounts | No | No | Yes |
+| View platform statistics | No | No | Yes |
+
+### Admin API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/admin/users` | List registered users |
+| GET | `/api/admin/stats` | Retrieve platform statistics |
+| POST | `/api/admin/users` | Create a new account |
+| PATCH | `/api/admin/users/:id/role` | Update an account role |
+| PATCH | `/api/admin/users/:id/suspension` | Suspend or reactivate an account |
+
+All administrator endpoints are protected using JWT authentication and administrator authorization guards.
+
+### Security Enhancements
+
+- Role-based access control enforced on the backend.
+- Password hashing using bcrypt with 12 salt rounds.
+- Duplicate username and email prevention.
+- Validated account creation requests.
+- Database-backed authorization checks.
+- Serializable transactions for privileged account updates.
+- Password hashes excluded from API responses.
+- Public registration restricted to regular user accounts.
+- Automatic frontend session and permission checks.
+- Periodic WebSocket account suspension checks.
+
+### Accessing the Admin Dashboard
+
+1. Start the application using Docker Compose.
+2. Open `http://localhost:3005`.
+3. Log in using an authorized administrator account.
+4. Select **Admin Dashboard** from the navigation bar.
+5. Select **Create New Account** to create additional accounts, or use User Management to modify existing accounts.
+
+All three account roles use the same login page. Only existing administrators can create privileged accounts or promote other users.
+
+### Additional Automated Testing
+
+Admin management tests cover:
+
+- Administrator authorization.
+- Unauthorized account creation.
+- Account creation for all three roles.
+- Password hashing and password length validation.
+- Duplicate account prevention.
+- Role updates.
+- Account suspension and reactivation.
+- Administrator self-modification protection.
+- Administrator permission revalidation.
+
+### Current Limitations
+
+- Frontend permission updates and WebSocket suspension checks use five-second polling rather than immediate event-driven revocation.
+- Browser background throttling and network delays may affect frontend refresh timing.
+- Administrator management tests primarily cover service-level behavior.
+- The application is configured for local development and demonstration. Production deployment requires additional security hardening, monitoring and integration testing.
+
 ## Conclusion
 
 ConnectHub demonstrates the integration of modern web development technologies, real-time communication, database management, background processing, search, object storage, and containerized deployment into a unified community platform.

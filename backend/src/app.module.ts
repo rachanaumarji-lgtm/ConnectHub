@@ -17,6 +17,7 @@ import { JobsModule } from './jobs/jobs.module';
 import { DigestsModule } from './digests/digests.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { StorageModule } from './storage/storage.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { StorageModule } from './storage/storage.module';
     DigestsModule,
     WebhooksModule,
     StorageModule,
+    AdminModule,
   ],
 
   controllers: [AppController],
